@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de documentos Word</title>
+<meta name="claude:search" content="Herramienta para crear documentos Word en lote a partir de una plantilla y datos de Excel. Se sube una plantilla .docx con campos entre llaves dobles, se pegan o suben los datos, y se descarga un documento por fila o por grupo, por ejemplo cartas u oficios. Funciona en el navegador, sin instalar nada. Parecido a la combinación de correspondencia de Word.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#103257;--line:#2a4f78;--ink:#ffffff;--soft:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0a6;--field:#ffffff;--fieldink:#0a2540}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+button,select,input,textarea{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:34px 0 26px;border-bottom:1px solid var(--line)}
+.top h1{font-weight:300;font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+.top p{margin:10px 0 0;color:var(--soft);max-width:70ch}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Generador de documentos</h1>
+  <p>Sube tu plantilla de Word, pega los datos de tu Excel y descarga los documentos listos: uno por persona o uno por sede. Todo se hace en tu navegador; tus archivos no se envían a ningún lado.</p>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:24px 0}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h2{font-size:20px;font-weight:600;display:flex;gap:10px;align-items:center}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sky);color:var(--bg);font-weight:700;font-size:15px;flex:none}
+.sub{color:var(--soft);font-size:14px;margin:6px 0 14px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px 16px;text-align:center;cursor:pointer;color:var(--soft);transition:.15s}
+.drop:hover,.drop.on{border-color:var(--sky);color:var(--ink);background:#0d2c4d}
+.drop strong{color:var(--ink)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.file{margin-top:10px;font-size:14px;color:var(--ok);font-weight:600}
+textarea,input[type=text],select{width:100%;background:var(--field);color:var(--fieldink);border:1px solid #c9d6e4;border-radius:8px;padding:10px 12px;font-size:16px}
+textarea{resize:vertical;min-height:140px;font-size:14px;font-family:ui-monospace,Consolas,monospace;white-space:pre;overflow:auto}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
+.small{font-size:13px;color:var(--soft)}
+.sample{font-size:13px;color:var(--sky);margin:6px 0 0}
+.prev{margin-top:12px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.prev table{border-collapse:collapse;width:100%;font-size:13px}
+.prev th,.prev td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.prev th{background:#0d2c4d;position:sticky;top:0;color:var(--sky);font-weight:600}
+.pdfhelp{margin-top:14px;padding:14px 16px;border-radius:10px;background:#0d2c4d;border:1px solid var(--pink);font-size:14px;color:var(--soft)}
+.pdfhelp h3{font-size:16px;color:var(--ink);margin-bottom:6px}
+.pdfhelp li{margin:5px 0}
+.pdfhelp code{background:#0a2540;color:var(--sky);padding:1px 6px;border-radius:5px}
+details{margin-top:14px;font-size:14px;color:var(--soft)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+details code{background:#0a2540;color:var(--sky);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+details li{margin:6px 0}
+</style>
+<main class="wrap">
+<section class="grid">
+  <div class="card">
+    <h2><span class="num">1</span>Plantilla de Word</h2>
+    <p class="sub">Un documento anterior donde escribiste <b>{{NOMBRE DE LA COLUMNA}}</b> en cada lugar que cambia.</p>
+    <label class="drop" id="dropTpl"><strong>Haz clic o arrastra aquí</strong> tu plantilla (Word o PDF)
+      <input type="file" id="inTpl" accept=".docx,.pdf"></label>
+    <div class="file" id="tplName"></div>
+    <div class="pdfhelp" id="pdfHelp" hidden>
+      <h3>Tu plantilla es PDF: conviértela a Word primero (gratis, 1 minuto)</h3>
+      <p>Un PDF no se puede editar conservando el formato, por eso la página trabaja con Word. Word convierte el PDF solo:</p>
+      <ol>
+        <li>Abre <b>Word</b> → <b>Archivo → Abrir</b> → elige tu PDF → <b>Aceptar</b> en el aviso de conversión.</li>
+        <li>Revisa que se vea bien y cambia cada dato que varía por su campo, por ejemplo <code>{{DNI}}</code>.</li>
+        <li><b>Archivo → Guardar como</b> → tipo <b>Documento de Word (.docx)</b>.</li>
+        <li>Sube ese .docx aquí.</li>
+      </ol>
+      <p>Sin Word: sube el PDF a Google Drive → clic derecho → <b>Abrir con → Documentos de Google</b> → <b>Archivo → Descargar → Microsoft Word (.docx)</b>.</p>
+    </div>
+    <details>
+      <summary>Cómo preparar la plantilla</summary>
+      <ul>
+        <li>Abre un documento anterior en Word y cambia cada dato que varía por su campo entre llaves dobles: <code>{{APELLIDOS Y NOMBRES}}</code>, <code>{{DNI}}</code>, <code>{{DIRECTOR}}</code>. Usa el mismo nombre que la columna de tu Excel (mayúsculas y tildes no importan).</li>
+        <li>Si un campo no está en tu Excel (número de oficio, director…), igual escríbelo: la página te pedirá el valor en el paso 3.</li>
+        <li><b>Tabla con varios alumnos:</b> deja la fila de títulos y <b>una sola fila</b> con los campos. Se repetirá por cada alumno.</li>
+        <li><code>{{?ATENCION}}</code> con signo <b>?</b>: si queda vacío, se borra toda esa línea.</li>
+        <li><code>{{CANTIDAD}}</code> escribe la cantidad en letras: <i>cuatro (04)</i>. <code>{{HOY}}</code> pone la fecha de hoy en letras.</li>
+        <li><code>{{PLURAL|estudiante|estudiantes}}</code> elige singular o plural según la cantidad. Sirve para <i>pueda/puedan</i>, <i>ESTUDIANTE/ESTUDIANTES</i>, etc.</li>
+        <li>Escribe cada campo de corrido, sin cambiar el formato a la mitad. El formato del campo (negrita, tamaño) es el que tendrá el dato.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>Datos nuevos</h2>
+    <p class="sub">La primera fila debe tener los títulos de las columnas.</p>
+    <div class="tabs" role="group" aria-label="Forma de cargar los datos">
+      <button type="button" id="tabPaste" aria-pressed="true">Pegar desde Excel</button>
+      <button type="button" id="tabFile" aria-pressed="false">Subir archivo Excel</button>
+    </div>
+    <div id="boxPaste">
+      <textarea id="paste" spellcheck="false" aria-label="Datos pegados desde Excel"></textarea>
+      <p class="sample" id="sampleNote">Datos de ejemplo. En Excel, selecciona tus celdas con los títulos, copia (Ctrl + C) y pega aquí (Ctrl + V).</p>
+    </div>
+    <div id="boxFile" hidden>
+      <label class="drop" id="dropXls"><strong>Haz clic o arrastra aquí</strong> tu Excel (.xlsx)
+        <input type="file" id="inXls" accept=".xlsx,.xls,.csv"></label>
+      <div class="file" id="xlsName"></div>
+      <label class="small" for="sheetSel" id="sheetLbl" hidden>Hoja</label>
+      <select id="sheetSel" hidden></select>
+    </div>
+    <div class="small" id="dataInfo" style="margin-top:10px"></div>
+    <div class="prev" id="prev" hidden></div>
+  </div>
+</section>
+
+<style>
+.make{margin-bottom:28px}
+.fields{display:grid;gap:10px;margin:12px 0 4px}
+.frow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.4fr);gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:#0d2c4d}
+@media(max-width:720px){.frow{grid-template-columns:minmax(0,1fr)}}
+.fname{font-weight:600;overflow-wrap:anywhere}
+.fname small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--sky);color:var(--bg);font-weight:600}
+.tag.need{background:var(--pink);color:#fff}
+.frow textarea{min-height:44px;height:44px;font-family:inherit;font-size:15px;white-space:pre-wrap}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:16px}
+@media(max-width:720px){.opts{grid-template-columns:minmax(0,1fr)}}
+.radio{display:flex;flex-direction:column;gap:6px}
+.radio label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.radio input{width:20px;height:20px;accent-color:var(--pink)}
+.summary{margin-top:18px;padding:14px 16px;border-radius:10px;border:1px solid var(--line)}
+.summary b{font-size:22px;font-weight:600}
+.names{margin:8px 0 0;padding-left:20px;color:var(--soft);font-size:14px;max-height:160px;overflow:auto}
+.go{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.btn{background:var(--pink);color:#fff;border:0;border-radius:10px;padding:14px 24px;min-height:48px;font-size:17px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.status{font-size:15px}
+.status.err{color:#ffb3c6}
+.status.okk{color:var(--ok)}
+.note{font-size:13px;color:var(--soft);margin-top:12px}
+</style>
+<section class="card make">
+  <h2><span class="num">3</span>Revisar y descargar</h2>
+  <p class="sub" id="fieldsIntro">Cuando subas la plantilla y los datos, aquí verás cada campo y de dónde sale su valor.</p>
+  <div class="fields" id="fields"></div>
+
+  <div class="opts" id="opts" hidden>
+    <div>
+      <div class="small" style="margin-bottom:6px">¿Cuántos documentos?</div>
+      <div class="radio">
+        <label><input type="radio" name="mode" value="row" id="modeRow"> Uno por cada fila (ej. una carta por alumno)</label>
+        <label><input type="radio" name="mode" value="group" id="modeGroup"> Uno por grupo, con su tabla (ej. un oficio por sede)</label>
+      </div>
+      <label class="small" for="groupCol" id="groupLbl" style="display:block;margin-top:8px">Agrupar por la columna</label>
+      <select id="groupCol"></select>
+    </div>
+    <div>
+      <label class="small" for="pattern" style="display:block;margin-bottom:6px">Nombre de cada archivo (puedes usar campos)</label>
+      <input type="text" id="pattern">
+    </div>
+  </div>
+
+  <div class="summary" id="summary" hidden></div>
+  <div class="go">
+    <button class="btn" id="btnGo" disabled>Descargar documentos</button>
+    <span class="status" id="status" role="status"></span>
+  </div>
+  <p class="note">Se descargan en Word (.docx). Si son varios, vienen juntos en un .zip. ¿Necesitas PDF? Abre el Word y usa <b>Archivo → Guardar como → PDF</b>.</p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const XMLNS = 'http://www.w3.org/XML/1998/namespace';
+const RE = /\{\{\s*(\?)?\s*([^{}]+?)\s*\}\}/g;
+const $ = id => document.getElementById(id);
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
+
+const S = { tplBuf: null, tplName: '', fields: [], hasRow: false, headers: [], rows: [], map: {}, wb: null };
+let dl = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9|?]+/g, ' ').trim();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- números en letras ----------
+const U = 'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' ');
+const D = ['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+const C = ['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+function letras(n) {
+  if (n === 100) return 'cien';
+  const r = n % 100, c = n >= 100 ? C[Math.floor(n / 100)] : '';
+  if (n >= 100 && r === 0) return c;
+  const t = r < 30 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? ' y ' + U[r % 10] : '');
+  return (c + ' ' + t).trim();
+}
+function cantidad(n) {
+  let t = letras(n);
+  if (t.endsWith('uno')) t = t.slice(0, -1);
+  if (t === 'veintiun') t = 'veintiún';
+  return t + ' (' + String(n).padStart(2, '0') + ')';
+}
+function hoy() { const d = new Date(); return String(d.getDate()).padStart(2, '0') + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear(); }
+
+const ESPECIALES = { CANTIDAD: 'Cantidad en letras', N: 'Cantidad en número', HOY: 'Fecha de hoy' };
+function especial(raw) {
+  const p = raw.split('|');
+  if (p.length > 1 && norm(p[0]) === 'PLURAL') return 'Singular o plural';
+  return ESPECIALES[norm(raw)] || null;
+}
+
+// ---------- XML de Word ----------
+function ownP(node) { let n = node.parentNode; while (n && !(n.localName === 'p' && n.namespaceURI === W)) n = n.parentNode; return n; }
+function texts(p) { return Array.from(p.getElementsByTagNameNS(W, 't')).filter(t => ownP(t) === p); }
+function inRow(p) { let n = p.parentNode; while (n) { if (n.localName === 'tr' && n.namespaceURI === W) return true; n = n.parentNode; } return false; }
+function partNames(zip) { return Object.keys(zip.files).filter(n => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n)); }
+
+function resolve(raw, ctx) {
+  const p = raw.split('|');
+  if (p.length > 1 && norm(p[0]) === 'PLURAL') return ctx.count === 1 ? p[1] : (p[2] !== undefined ? p[2] : p[1]);
+  const n = norm(raw);
+  if (n === 'CANTIDAD') return cantidad(ctx.count);
+  if (n === 'N') return String(ctx.count);
+  if (n === 'HOY') return hoy();
+  const m = S.map[n];
+  if (!m) { const hi = S.headers.map(norm).indexOf(n); return hi >= 0 && ctx.rec[hi] != null ? String(ctx.rec[hi]) : ''; }
+  if (m.type === 'col') return ctx.rec[m.idx] != null ? String(ctx.rec[m.idx]) : '';
+  return m.value || '';
+}
+
+function setT(t, s) { t.textContent = s; t.setAttributeNS(XMLNS, 'xml:space', 'preserve'); }
+
+function fillP(p, ctx) {
+  const ts = texts(p);
+  const full = ts.map(t => t.textContent).join('');
+  if (!full.includes('{{')) return false;
+  const ms = [...full.matchAll(RE)];
+  let borrar = false;
+  for (let k = ms.length - 1; k >= 0; k--) {
+    const m = ms[k], s = m.index, e = s + m[0].length;
+    const val = resolve(m[2], ctx);
+    if (m[1] && !val.trim()) borrar = true;
+    const st = []; let pos = 0;
+    for (const t of ts) { st.push(pos); pos += t.textContent.length; }
+    let i = 0, j = 0;
+    for (let x = 0; x < ts.length; x++) {
+      const len = ts[x].textContent.length;
+      if (st[x] <= s && s < st[x] + len) i = x;
+      if (st[x] < e && e <= st[x] + len) j = x;
+    }
+    if (i === j) { const tx = ts[i].textContent; setT(ts[i], tx.slice(0, s - st[i]) + val + tx.slice(e - st[i])); }
+    else {
+      setT(ts[i], ts[i].textContent.slice(0, s - st[i]) + val);
+      for (let x = i + 1; x < j; x++) setT(ts[x], '');
+      setT(ts[j], ts[j].textContent.slice(e - st[j]));
+    }
+  }
+  // saltos de línea (Alt + Enter en Excel)
+  for (const t of ts) {
+    if (!t.textContent.includes('\n')) continue;
+    const parts = t.textContent.replace(/\r/g, '').split('\n');
+    setT(t, parts[0]);
+    let ref = t;
+    for (const part of parts.slice(1)) {
+      const br = t.ownerDocument.createElementNS(W, 'w:br');
+      const nt = t.ownerDocument.createElementNS(W, 'w:t');
+      setT(nt, part);
+      ref.parentNode.insertBefore(br, ref.nextSibling);
+      br.parentNode.insertBefore(nt, br.nextSibling);
+      ref = nt;
+    }
+  }
+  return borrar;
+}
+
+function vacio(p) { return p && p.localName === 'p' && !texts(p).map(t => t.textContent).join('').trim() && !p.getElementsByTagNameNS(W, 'drawing').length; }
+function borrarP(p) {
+  const par = p.parentNode;
+  if (par.localName === 'tc' && par.getElementsByTagNameNS(W, 'p').length === 1) { texts(p).forEach(t => setT(t, '')); return; }
+  const prev = p.previousElementSibling;
+  par.removeChild(p);
+  if (vacio(prev) && !(prev.parentNode.localName === 'tc' && prev.parentNode.getElementsByTagNameNS(W, 'p').length === 1)) prev.parentNode.removeChild(prev);
+}
+
+function procesar(xml, grupo, agrupar) {
+  const dom = new DOMParser().parseFromString(xml, 'application/xml');
+  const count = grupo.length;
+  if (agrupar) {
+    for (const tr of Array.from(dom.getElementsByTagNameNS(W, 'tr'))) {
+      const txt = Array.from(tr.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join('');
+      const ms = [...txt.matchAll(RE)];
+      const esFila = ms.some(m => { const mm = S.map[norm(m[2])]; return mm && mm.type === 'col'; });
+      if (!esFila) continue;
+      for (const rec of grupo) {
+        const cl = tr.cloneNode(true);
+        tr.parentNode.insertBefore(cl, tr);
+        for (const p of Array.from(cl.getElementsByTagNameNS(W, 'p'))) if (fillP(p, { rec, count })) borrarP(p);
+      }
+      tr.parentNode.removeChild(tr);
+    }
+  }
+  for (const p of Array.from(dom.getElementsByTagNameNS(W, 'p'))) {
+    if (!p.parentNode) continue;
+    if (fillP(p, { rec: grupo[0], count })) borrarP(p);
+  }
+  let out = new XMLSerializer().serializeToString(dom);
+  if (!out.startsWith('<?xml')) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + out;
+  return out;
+}
+
+// ---------- plantilla ----------
+async function cargarPlantilla(f) {
+  if (!f) return;
+  $('pdfHelp').hidden = true;
+  if (/\.pdf$/i.test(f.name)) { $('tplName').textContent = ''; $('pdfHelp').hidden = false; $('pdfHelp').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+  if (!/\.docx$/i.test(f.name)) return estado('La plantilla debe ser un archivo Word (.docx) o PDF.', 'err');
+  try {
+    const buf = await f.arrayBuffer();
+    const zip = await JSZip.loadAsync(buf);
+    const vistos = {}; let hasRow = false;
+    for (const name of partNames(zip)) {
+      const dom = new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml');
+      for (const p of Array.from(dom.getElementsByTagNameNS(W, 'p'))) {
+        const full = texts(p).map(t => t.textContent).join('');
+        for (const m of full.matchAll(RE)) {
+          const key = norm(m[2]);
+          const row = inRow(p);
+          if (!vistos[key]) vistos[key] = { raw: m[2], key, opt: !!m[1], row, esp: especial(m[2]) };
+          if (row) vistos[key].row = true;
+          if (row && !vistos[key].esp) hasRow = true;
+        }
+      }
+    }
+    S.tplBuf = buf; S.tplName = f.name; S.fields = Object.values(vistos); S.hasRow = hasRow;
+    $('tplName').textContent = '✓ ' + f.name + ' · ' + S.fields.length + ' campos encontrados';
+    if (!S.fields.length) estado('No encontré campos {{...}} en la plantilla. Revisa “Cómo preparar la plantilla”.', 'err'); else estado('');
+    if (hasRow) $('modeGroup').checked = true; else $('modeRow').checked = true;
+    S.patternTouched = false;
+    autoMap(); render();
+  } catch (e) { estado('No se pudo leer la plantilla. Verifica que sea un .docx válido.', 'err'); }
+}
+
+// ---------- datos ----------
+function parseTSV(txt) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) {
+      if (c === '"' && txt[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"' && cell === '') q = true;
+    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function ponerDatos(grid) {
+  grid = grid.map(r => r.map(v => (v == null ? '' : String(v)).trim())).filter(r => r.some(v => v !== ''));
+  if (!grid.length) { S.headers = []; S.rows = []; }
+  else {
+    const n = Math.max(...grid.map(r => r.length));
+    S.headers = grid[0].concat(Array(n - grid[0].length).fill('')).map((h, i) => h || 'Columna ' + (i + 1));
+    S.rows = grid.slice(1).map(r => r.concat(Array(n - r.length).fill('')));
+  }
+  autoMap(); render();
+}
+function leerHoja() {
+  const ws = S.wb.Sheets[$('sheetSel').value];
+  ponerDatos(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }));
+}
+async function cargarExcel(f) {
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    S.wb = XLSX.read(buf, { type: 'array' });
+    $('xlsName').textContent = '✓ ' + f.name;
+    const sel = $('sheetSel'); sel.innerHTML = S.wb.SheetNames.map(n => '<option>' + esc(n) + '</option>').join('');
+    sel.hidden = $('sheetLbl').hidden = S.wb.SheetNames.length < 2;
+    leerHoja();
+  } catch (e) { estado('No se pudo leer el Excel.', 'err'); }
+}
+
+// ---------- relación campo -> columna ----------
+function autoMap() {
+  const hs = S.headers.map(norm);
+  const nuevo = {};
+  for (const f of S.fields) {
+    if (f.esp) continue;
+    const prevm = S.map[f.key];
+    let idx = hs.indexOf(f.key);
+    if (idx < 0) idx = hs.findIndex(h => h && (h.includes(f.key) || f.key.includes(h)) && Math.min(h.length, f.key.length) >= 3);
+    if (prevm && prevm.type === 'text' && prevm.manual) nuevo[f.key] = prevm;
+    else if (prevm && prevm.type === 'col' && prevm.manual && prevm.idx < S.headers.length) nuevo[f.key] = prevm;
+    else if (idx >= 0) nuevo[f.key] = { type: 'col', idx };
+    else nuevo[f.key] = { type: 'text', value: prevm && prevm.type === 'text' ? prevm.value : '' };
+  }
+  S.map = nuevo;
+}
+
+// ---------- pantalla ----------
+function render() {
+  // vista previa de datos
+  const info = $('dataInfo'), prev = $('prev');
+  if (S.headers.length) {
+    info.textContent = S.rows.length + ' filas · ' + S.headers.length + ' columnas';
+    prev.hidden = false;
+    prev.innerHTML = '<table><thead><tr>' + S.headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
+      S.rows.slice(0, 50).map(r => '<tr>' + r.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  } else { info.textContent = ''; prev.hidden = true; }
+
+  // campos
+  const box = $('fields');
+  if (!S.tplBuf) { box.innerHTML = ''; $('opts').hidden = true; $('summary').hidden = true; $('btnGo').disabled = true; return; }
+  $('fieldsIntro').textContent = 'Revisa de dónde sale cada campo. Los que no están en tus datos, escríbelos aquí: serán iguales en todos los documentos.';
+  const opciones = S.headers.map((h, i) => '<option value="' + i + '">Columna: ' + esc(h) + '</option>').join('');
+  box.innerHTML = S.fields.map((f, k) => {
+    const nombre = '<div class="fname">{{' + (f.opt ? '?' : '') + esc(f.raw) + '}}' +
+      (f.row ? '<small>Fila de la tabla</small>' : f.opt ? '<small>Opcional: vacío = se borra la línea</small>' : '') + '</div>';
+    if (f.esp) return '<div class="frow">' + nombre + '<div><span class="tag">Automático</span></div><div class="small">' + esc(f.esp) + '</div></div>';
+    const m = S.map[f.key];
+    const sel = '<select data-k="' + k + '" aria-label="Origen de ' + esc(f.raw) + '"><option value="t">Escribir el valor</option>' + opciones + '</select>';
+    const right = m.type === 'text'
+      ? '<textarea data-t="' + k + '" rows="1" placeholder="' + (f.opt ? 'Opcional' : 'Escribe el valor') + '" aria-label="Valor de ' + esc(f.raw) + '"></textarea>'
+      : '<div class="small">Ej.: ' + esc((S.rows[0] || [])[m.idx] || '—') + '</div>';
+    return '<div class="frow">' + nombre + '<div>' + sel + '</div><div>' + right + '</div></div>';
+  }).join('');
+  S.fields.forEach((f, k) => {
+    if (f.esp) return;
+    const m = S.map[f.key];
+    const sel = box.querySelector('select[data-k="' + k + '"]');
+    sel.value = m.type === 'col' ? String(m.idx) : 't';
+    sel.onchange = () => { S.map[f.key] = sel.value === 't' ? { type: 'text', value: '', manual: true } : { type: 'col', idx: +sel.value, manual: true }; render(); };
+    const ta = box.querySelector('textarea[data-t="' + k + '"]');
+    if (ta) { ta.value = m.value || ''; ta.oninput = () => { S.map[f.key] = { type: 'text', value: ta.value, manual: true }; resumen(); }; }
+  });
+
+  // opciones
+  $('opts').hidden = false;
+  const gc = $('groupCol'), old = gc.value;
+  gc.innerHTML = S.headers.map((h, i) => '<option value="' + i + '">' + esc(h) + '</option>').join('');
+  const firma = S.headers.join('\t');
+  if (old !== '' && +old < S.headers.length && S.lastHeaders === firma) gc.value = old;
+  else { const hs = S.headers.map(norm); const g = hs.findIndex(h => /SEDE|INSTITUCION|ENTIDAD|HOSPITAL/.test(h)); gc.value = String(g >= 0 ? g : Math.max(0, S.headers.length - 1)); }
+  S.lastHeaders = firma;
+  if (!S.patternTouched) {
+    const grupo = $('modeGroup').checked;
+    const base = grupo ? S.headers[+gc.value] : (S.fields.find(f => !f.esp && !f.opt && S.map[f.key] && S.map[f.key].type === 'col') || {}).raw || S.headers[0];
+    $('pattern').value = (grupo ? 'Oficio - ' : '') + (base ? '{{' + base + '}}' : 'Documento');
+  }
+  toggleGroup(); resumen();
+}
+function toggleGroup() { const g = $('modeGroup').checked; $('groupCol').hidden = $('groupLbl').hidden = !g; }
+
+function grupos() {
+  if (!S.rows.length) return [];
+  if (!$('modeGroup').checked) return S.rows.map(r => [r]);
+  const c = +$('groupCol').value, mapa = new Map();
+  for (const r of S.rows) { const k = norm(r[c] || ''); if (!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(r); }
+  return [...mapa.values()];
+}
+function nombreArchivo(g) {
+  let s = $('pattern').value.replace(RE, (_, o, raw) => resolve(raw, { rec: g[0], count: g.length }));
+  s = s.replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (s || 'Documento').slice(0, 150);
+}
+function resumen() {
+  const sm = $('summary'), gs = grupos();
+  if (!S.tplBuf || !S.rows.length) { sm.hidden = true; $('btnGo').disabled = true; return; }
+  const faltan = S.fields.filter(f => !f.esp && !f.opt && S.map[f.key] && S.map[f.key].type === 'text' && !S.map[f.key].value.trim()).map(f => f.raw);
+  sm.hidden = false;
+  const nombres = gs.slice(0, 30).map(g => '<li>' + esc(nombreArchivo(g)) + '.docx' + (g.length > 1 ? ' · ' + g.length + ' filas' : '') + '</li>').join('');
+  sm.innerHTML = '<b>Se crearán ' + gs.length + ' documento' + (gs.length === 1 ? '' : 's') + '</b>' +
+    (faltan.length ? '<div class="status err" style="margin-top:6px">Sin valor: ' + faltan.map(esc).join(', ') + ' (quedarán en blanco)</div>' : '') +
+    '<ul class="names">' + nombres + (gs.length > 30 ? '<li>… y ' + (gs.length - 30) + ' más</li>' : '') + '</ul>';
+  $('btnGo').disabled = !gs.length;
+}
+function estado(msg, tipo) { const s = $('status'); s.textContent = msg; s.className = 'status' + (tipo === 'err' ? ' err' : tipo === 'ok' ? ' okk' : ''); }
+
+// ---------- generar y descargar ----------
+async function guardar(nombre, blob) {
+  if (dl) {
+    try { await dl.save({ filename: nombre, data: blob }); return true; }
+    catch (e) { if (e && e.code === 'declined') { estado('Descarga cancelada.', 'err'); return false; } throw e; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+$('btnGo').onclick = async () => {
+  const gs = grupos(); if (!gs.length) return;
+  const agrupar = $('modeGroup').checked;
+  $('btnGo').disabled = true;
+  try {
+    const salida = []; const usados = {};
+    for (let i = 0; i < gs.length; i++) {
+      estado('Creando ' + (i + 1) + ' de ' + gs.length + '…');
+      const zip = await JSZip.loadAsync(S.tplBuf);
+      for (const name of partNames(zip)) zip.file(name, procesar(await zip.file(name).async('string'), gs[i], agrupar));
+      let nom = nombreArchivo(gs[i]);
+      usados[nom] = (usados[nom] || 0) + 1; if (usados[nom] > 1) nom += ' (' + usados[nom] + ')';
+      salida.push({ nom: nom + '.docx', blob: await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }) });
+    }
+    let ok;
+    if (salida.length === 1) ok = await guardar(salida[0].nom, salida[0].blob);
+    else {
+      estado('Juntando en un .zip…');
+      const z = new JSZip(); salida.forEach(s => z.file(s.nom, s.blob));
+      const d = new Date();
+      ok = await guardar('Documentos ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.zip', await z.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
+    }
+    if (ok) estado('Listo: ' + salida.length + ' documento' + (salida.length === 1 ? '' : 's') + '. Revísalos antes de enviarlos.', 'ok');
+  } catch (e) { estado('Algo falló al crear los documentos: ' + (e && e.message ? e.message : e), 'err'); }
+  finally { $('btnGo').disabled = false; }
+};
+
+// ---------- eventos ----------
+$('inTpl').onchange = e => cargarPlantilla(e.target.files[0]);
+$('inXls').onchange = e => cargarExcel(e.target.files[0]);
+$('sheetSel').onchange = leerHoja;
+for (const [id, fn] of [['dropTpl', f => cargarPlantilla(f)], ['dropXls', f => cargarExcel(f)]]) {
+  const z = $(id);
+  z.ondragover = e => { e.preventDefault(); z.classList.add('on'); };
+  z.ondragleave = () => z.classList.remove('on');
+  z.ondrop = e => { e.preventDefault(); z.classList.remove('on'); fn(e.dataTransfer.files[0]); };
+}
+let tm;
+$('paste').oninput = () => { $('sampleNote').hidden = true; clearTimeout(tm); tm = setTimeout(() => ponerDatos(parseTSV($('paste').value)), 250); };
+$('tabPaste').onclick = () => { $('tabPaste').setAttribute('aria-pressed', 'true'); $('tabFile').setAttribute('aria-pressed', 'false'); $('boxPaste').hidden = false; $('boxFile').hidden = true; ponerDatos(parseTSV($('paste').value)); };
+$('tabFile').onclick = () => { $('tabFile').setAttribute('aria-pressed', 'true'); $('tabPaste').setAttribute('aria-pressed', 'false'); $('boxFile').hidden = false; $('boxPaste').hidden = true; if (S.wb) leerHoja(); else ponerDatos([]); };
+$('modeRow').onchange = $('modeGroup').onchange = () => { if (!S.patternTouched) render(); else { toggleGroup(); resumen(); } };
+$('groupCol').onchange = () => { if (!S.patternTouched) render(); else resumen(); };
+$('pattern').oninput = () => { S.patternTouched = true; resumen(); };
+
+// datos de ejemplo (ficticios)
+$('paste').value = ['DNI\tCODIGO\tAPELLIDOS Y NOMBRES\tSEDE',
+  '70112233\t2020100001\tRAMOS DIAZ ANA LUCIA\tClínica San Gabriel',
+  '70223344\t2020100002\tTORRES VEGA JUAN CARLOS\tClínica San Gabriel',
+  '70334455\t2020100003\tQUISPE MORALES ROSA\tHospital Santa Rosa'].join('\n');
+ponerDatos(parseTSV($('paste').value));
+}
+</script>
+</body>
+</html>
